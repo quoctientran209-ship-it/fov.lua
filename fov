@@ -1,0 +1,199 @@
+-- [[ AIMBOT FOV MENU (CENTERED FOV & SLIDER) ]] --
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local localPlayer = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+-- CẤU HÌNH BIẾN TOÀN CỤC
+local aimbotEnabled = false
+local fovRadius = 150
+local isHoldingAim = false
+
+-- 1. KHỞI TẠO VÒNG TRÒN FOV (CỐ ĐỊNH TÂM MÀN HÌNH)
+local fovCircle = Drawing.new("Circle")
+fovCircle.Thickness = 1.5
+fovCircle.NumSides = 60
+fovCircle.Radius = fovRadius
+fovCircle.Filled = false
+fovCircle.Color = Color3.fromRGB(0, 255, 255)
+fovCircle.Visible = false
+
+-- 2. KHỞI TẠO GIAO DIỆN (GUI)
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "AimbotMenuGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = localPlayer:WaitForChild("PlayerGui")
+
+-- 2.1 Nút Ẩn/Hiện Bảng (Góc trên bên trái)
+local toggleGuiBtn = Instance.new("TextButton", screenGui)
+toggleGuiBtn.Name = "ToggleGuiBtn"
+toggleGuiBtn.Size = UDim2.new(0, 80, 0, 35)
+toggleGuiBtn.Position = UDim2.new(0, 10, 0, 10)
+toggleGuiBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+toggleGuiBtn.Text = "MENU"
+toggleGuiBtn.TextColor3 = Color3.fromRGB(0, 255, 255)
+toggleGuiBtn.Font = Enum.Font.SourceSansBold
+toggleGuiBtn.TextSize = 14
+Instance.new("UICorner", toggleGuiBtn).CornerRadius = UDim.new(0, 6)
+
+-- 2.2 Bảng Menu Chính
+local mainFrame = Instance.new("Frame", screenGui)
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 180, 0, 150)
+mainFrame.Position = UDim2.new(0.1, 0, 0.2, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+mainFrame.Active = true
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 10)
+
+local uiList = Instance.new("UIListLayout", mainFrame)
+uiList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+uiList.SortOrder = Enum.SortOrder.LayoutOrder
+uiList.Padding = UDim.new(0, 8)
+
+local title = Instance.new("TextLabel", mainFrame)
+title.Size = UDim2.new(1, 0, 0, 30)
+title.BackgroundTransparency = 1
+title.Text = "AIMBOT SETTINGS"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.SourceSansBold
+title.TextSize = 14
+title.LayoutOrder = 1
+
+-- 2.3 Nút Bật/Tắt Aimbot
+local aimBtn = Instance.new("TextButton", mainFrame)
+aimBtn.Size = UDim2.new(0, 160, 0, 35)
+aimBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+aimBtn.Text = "Aimbot FOV: OFF"
+aimBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+aimBtn.Font = Enum.Font.SourceSansBold
+aimBtn.TextSize = 13
+aimBtn.LayoutOrder = 2
+Instance.new("UICorner", aimBtn).CornerRadius = UDim.new(0, 6)
+
+-- 2.4 Thanh trượt chỉnh kích thước FOV (Slider)
+local sliderFrame = Instance.new("Frame", mainFrame)
+sliderFrame.Size = UDim2.new(0, 160, 0, 45)
+sliderFrame.BackgroundTransparency = 1
+sliderFrame.LayoutOrder = 3
+
+local sliderLabel = Instance.new("TextLabel", sliderFrame)
+sliderLabel.Size = UDim2.new(1, 0, 0, 18)
+sliderLabel.BackgroundTransparency = 1
+sliderLabel.Text = "FOV Size: " .. fovRadius
+sliderLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+sliderLabel.Font = Enum.Font.SourceSans
+sliderLabel.TextSize = 13
+
+local sliderTrack = Instance.new("TextButton", sliderFrame)
+sliderTrack.Size = UDim2.new(1, 0, 0, 6)
+sliderTrack.Position = UDim2.new(0, 0, 0.6, 0)
+sliderTrack.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+sliderTrack.Text = ""
+sliderTrack.AutoButtonColor = false
+Instance.new("UICorner", sliderTrack)
+
+local sliderHandle = Instance.new("Frame", sliderTrack)
+sliderHandle.Size = UDim2.new(0, 12, 0, 12)
+sliderHandle.Position = UDim2.new((fovRadius - 30)/(400 - 30), -6, 0.5, -6)
+sliderHandle.BackgroundColor3 = Color3.fromRGB(0, 255, 255)
+Instance.new("UICorner", sliderHandle)
+
+-- 3. LOGIC TƯƠNG TÁC GIAO DIỆN
+
+-- Kéo di chuyển Bảng Menu
+local dragging, dragInput, dragStart, startPos
+mainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        local objects = game:GetService("GuiService"):GetGuiObjectsAtPosition(input.Position.X, input.Position.Y)
+        for _, obj in pairs(objects) do if obj == sliderTrack or obj == sliderHandle then return end end
+        dragging = true dragStart = input.Position startPos = mainFrame.Position
+        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
+    end
+end)
+mainFrame.InputChanged:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end end)
+UserInputService.InputChanged:Connect(function(input) if input == dragInput and dragging then mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + (input.Position - dragStart).X, startPos.Y.Scale, startPos.Y.Offset + (input.Position - dragStart).Y) end end)
+
+-- Nút Ẩn / Hiện Menu
+toggleGuiBtn.MouseButton1Click:Connect(function()
+    mainFrame.Visible = not mainFrame.Visible
+    toggleGuiBtn.TextColor3 = mainFrame.Visible and Color3.fromRGB(0, 255, 255) or Color3.fromRGB(150, 150, 150)
+end)
+
+-- Xử lý Thanh trượt FOV (Bán kính từ 30px đến 400px)
+local isSliding = false
+local function updateSlider(input)
+    local scale = math.clamp((input.Position.X - sliderTrack.AbsolutePosition.X) / sliderTrack.AbsoluteSize.X, 0, 1)
+    sliderHandle.Position = UDim2.new(scale, -6, 0.5, -6)
+    fovRadius = math.round(30 + (scale * 370))
+    sliderLabel.Text = "FOV Size: " .. fovRadius
+    fovCircle.Radius = fovRadius
+end
+sliderTrack.InputBegan:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then isSliding = true updateSlider(input) end end)
+UserInputService.InputChanged:Connect(function(input) if isSliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then updateSlider(input) end end)
+UserInputService.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then isSliding = false end end)
+
+-- Nút Bật / Tắt Aimbot
+aimBtn.MouseButton1Click:Connect(function()
+    aimbotEnabled = not aimbotEnabled
+    fovCircle.Visible = aimbotEnabled
+    aimBtn.BackgroundColor3 = aimbotEnabled and Color3.fromRGB(50, 180, 50) or Color3.fromRGB(200, 50, 50)
+    aimBtn.Text = aimbotEnabled and "Aimbot FOV: ON" or "Aimbot FOV: OFF"
+end)
+
+-- 4. LOGIC AIMBOT VÀ KHÓA VÒNG FOV Ở GIỮA MÀN HÌNH
+
+local function getClosestPlayerInFOV()
+    local closestPlayer = nil
+    local shortestDistance = math.huge
+    local centerScreen = Vector2.new(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
+
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= localPlayer and player.Character and player.Character:FindFirstChild("Head") then
+            if player.Team == nil or player.Team ~= localPlayer.Team then
+                local hum = player.Character:FindFirstChildOfClass("Humanoid")
+                if hum and hum.Health > 0 then
+                    local head = player.Character.Head
+                    local screenPos, onScreen = camera:WorldToViewportPoint(head.Position)
+                    
+                    if onScreen then
+                        local distance = (Vector2.new(screenPos.X, screenPos.Y) - centerScreen).Magnitude
+                        if distance <= fovRadius and distance < shortestDistance then
+                            shortestDistance = distance
+                            closestPlayer = player
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return closestPlayer
+end
+
+-- Vòng lặp cập nhật liên tục
+RunService.RenderStepped:Connect(function()
+    -- Cố định vòng FOV chính giữa màn hình
+    fovCircle.Position = Vector2.new(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
+    
+    if aimbotEnabled then
+        if not UserInputService.TouchEnabled and not isHoldingAim then return end
+        local target = getClosestPlayerInFOV()
+        if target and target.Character and target.Character:FindFirstChild("Head") then
+            camera.CFrame = CFrame.new(camera.CFrame.Position, target.Character.Head.Position)
+        end
+    end
+end)
+
+-- Bấm giữ Chuột Phải để kích hoạt ngắm (Dành cho PC)
+UserInputService.InputBegan:Connect(function(input, proc) 
+    if not proc and input.UserInputType == Enum.UserInputType.MouseButton2 then 
+        isHoldingAim = true 
+    end 
+end)
+UserInputService.InputEnded:Connect(function(input) 
+    if input.UserInputType == Enum.UserInputType.MouseButton2 then 
+        isHoldingAim = false 
+    end 
+end)
